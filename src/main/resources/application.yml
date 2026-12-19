@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: eternal-return-analysis
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/eternalreturn}
+    username: ${DB_USER:eternalreturn}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: none        # 스키마는 Flyway 가 관리한다
+    open-in-view: false
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+
+er:
+  api:
+    base-url: ${ER_API_BASE_URL:https://open-api.bser.io}
+    api-key: ${ER_API_KEY:}
+    connect-timeout: 3s
+    read-timeout: 10s
+  collect:
+    max-games: ${ER_COLLECT_MAX_GAMES:20}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-components: always
+      show-details: never
