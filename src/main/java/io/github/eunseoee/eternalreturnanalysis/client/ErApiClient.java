@@ -27,7 +27,7 @@ public class ErApiClient {
                 .build();
     }
 
-    /** GET /v1/user/nickname?query= → {user:{userId, nickname}} */
+    /** GET /v1/user/nickname?query= → {user:{userId, nickname}}. userId 는 임시값이라 호출자가 메모리로만 쓴다. */
     public UserRef findUserByNickname(String nickname) {
         JsonNode user = get("/v1/user/nickname?query={q}", nickname).path("user");
         String userId = user.path("userId").stringValue(null);
@@ -41,11 +41,6 @@ public class ErApiClient {
         return next == null
                 ? get("/v1/user/games/uid/{u}", userId)
                 : get("/v1/user/games/uid/{u}?next={n}", userId, next);
-    }
-
-    /** GET /v1/games/{gameId} → 참가자 전원 결과. */
-    public JsonNode getGame(long gameId) {
-        return get("/v1/games/{g}", gameId);
     }
 
     private JsonNode get(String uriTemplate, Object... vars) {

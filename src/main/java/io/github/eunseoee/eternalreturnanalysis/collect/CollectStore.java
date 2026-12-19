@@ -27,16 +27,14 @@ public class CollectStore {
     }
 
     /**
-     * userId 는 조회마다 바뀌는 임시값이라 "같은 사람" 판별에 쓸 수 없다(실측).
-     * 그래서 현재 닉네임으로 찾고, 있으면 임시 userId 만 최신 값으로 덮어쓴다. 없으면 새로 만든다.
-     * 한계: 개명하면 새 player 로 취급된다(닉네임 이력을 저장하지 않는 원칙의 결과).
+     * 안정적인 사람 식별자가 없어(userId 는 조회마다 바뀜) 현재 닉네임 단위로만 player 를 찾는다.
+     * 같은 닉네임 행이 있으면 id 가 가장 작은 행을 그대로 쓰고, 없으면 새로 만든다.
+     * 알려진 한계(개명 후 닉네임 재사용 시 경기가 섞임)는 docs/known-limitations.md 참고.
      */
     @Transactional
-    public Player savePlayer(String erUserId, String currentNickname) {
-        Player p = players.findFirstByNicknameOrderByIdAsc(currentNickname)
-                .orElseGet(() -> new Player(erUserId, currentNickname));
-        p.setErUserId(erUserId);
-        return players.save(p);
+    public Player savePlayer(String currentNickname) {
+        return players.findFirstByNicknameOrderByIdAsc(currentNickname)
+                .orElseGet(() -> players.save(new Player(currentNickname)));
     }
 
     @Transactional
@@ -50,11 +48,11 @@ public class CollectStore {
     }
 
     /**
-     * 경기 1건 저장. listEntry 는 수집 대상 플레이어 본인의 결과(경기 목록 항목),
-     * detail 은 경기 상세(참가자 수 산출에만 쓴다. 타 참가자는 userId 가 없어 player 와 연결할 수 없다).
+     * 경기 1건 저장. listEntry 는 수집 대상 플레이어 본인의 결과(경기 목록 항목).
+     * 참가자 수는 matchSize 로 채운다(샘플 20건에서 경기 상세의 참가자 수와 일치).
      */
     @Transactional
-    public void saveGame(Player player, JsonNode listEntry, JsonNode detail) {
+    public void saveGame(Player player, JsonNode listEntry) {
         Instant now = Instant.now(clock);
         Game game = games.save(new Game(
                 listEntry.path("gameId").longValue(),
@@ -64,7 +62,7 @@ public class CollectStore {
                 listEntry.path("versionMajor").intValue(),
                 listEntry.path("versionMinor").intValue(),
                 OffsetDateTime.parse(listEntry.path("startDtm").stringValue(), ER_TIME).toInstant(),
-                detail.path("userGames").size(),
+                listEntry.path("matchSize").intValue(),
                 now));
         gamePlayers.save(new GamePlayer(game, player,
                 (short) listEntry.path("gameRank").intValue(),

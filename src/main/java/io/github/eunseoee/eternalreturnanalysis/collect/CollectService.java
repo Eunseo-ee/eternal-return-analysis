@@ -32,7 +32,7 @@ public class CollectService {
         try {
             calls++;
             ErApiClient.UserRef user = api.findUserByNickname(nickname);
-            Player player = store.savePlayer(user.userId(), user.nickname());
+            Player player = store.savePlayer(user.nickname());
 
             String next = null;
             while (examined < props.maxGames()) {
@@ -46,9 +46,7 @@ public class CollectService {
                     examined++;
                     long gameId = entry.path("gameId").longValue();
                     if (store.isStored(gameId)) { skipped++; continue; }
-                    calls++;
-                    JsonNode detail = api.getGame(gameId);
-                    store.saveGame(player, entry, detail);
+                    store.saveGame(player, entry);
                     saved++;
                 }
                 next = page.path("next").isMissingNode() || page.path("next").isNull()

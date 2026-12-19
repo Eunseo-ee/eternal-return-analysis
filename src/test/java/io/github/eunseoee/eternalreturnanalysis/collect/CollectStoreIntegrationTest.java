@@ -36,30 +36,53 @@ class CollectStoreIntegrationTest {
     @Autowired CollectStore store;
     @Autowired JdbcTemplate jdbc;
 
+    @org.junit.jupiter.api.BeforeEach
+    void cleanTables() {
+        jdbc.execute("truncate table game_player, game, player restart identity cascade");
+    }
+
     private static final JsonMapper M = JsonMapper.builder().build();
 
-    @Test
-    void saves_rows_and_reuses_player_when_temporary_user_id_changes() {
-        Player p = store.savePlayer("user-token-1", "SomeNick");
-        Player again = store.savePlayer("user-token-2", "SomeNick"); // 같은 사람, 임시 userId 만 다름
-        assertThat(again.getId()).isEqualTo(p.getId());
+    private static tools.jackson.databind.JsonNode entry(long gameId, int matchSize) {
+        return M.readTree("""
+            {"gameId":%d,"seasonId":0,"matchingMode":3,"matchingTeamMode":3,"versionMajor":3,"versionMinor":0,
+             "startDtm":"2026-12-17T17:25:21.021+0900","matchSize":%d,"gameRank":2,"victory":0,"characterNum":67,
+             "teamNumber":8,"playerKill":1,"playerAssistant":7,"playerDeaths":5,"mmrGainInGame":-3}""".formatted(gameId, matchSize));
+    }
 
-        var entry = M.readTree("""
-            {"gameId":1001,"seasonId":0,"matchingMode":3,"matchingTeamMode":3,"versionMajor":3,"versionMinor":0,
-             "startDtm":"2026-12-17T17:25:21.021+0900","gameRank":2,"victory":0,"characterNum":67,"teamNumber":8,
-             "playerKill":1,"playerAssistant":7,"playerDeaths":5,"mmrGainInGame":-3}""");
-        var detail = M.readTree("{\"userGames\":[{},{},{}]}");
+    @Test
+    void saves_player_game_and_game_player_with_participant_count_from_match_size() {
+        Player p = store.savePlayer("SomeNick");
 
         assertThat(store.isStored(1001)).isFalse();
-        store.saveGame(again, entry, detail);
+        store.saveGame(p, entry(1001, 24));
         assertThat(store.isStored(1001)).isTrue();
 
         assertThat(count("player")).isEqualTo(1);
         assertThat(count("game")).isEqualTo(1);
         assertThat(count("game_player")).isEqualTo(1);
-        assertThat(jdbc.queryForObject("select nickname from player", String.class)).isEqualTo("SomeNick");
-        assertThat(jdbc.queryForObject("select er_user_id from player", String.class)).isEqualTo("user-token-2");
-        assertThat(jdbc.queryForObject("select participant_count from game", Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select participant_count from game", Integer.class)).isEqualTo(24);
+    }
+
+    /**
+     * 알려진 한계를 현재 동작 그대로 고정한다(docs/known-limitations.md).
+     * 안정적인 식별자가 없어 같은 닉네임 행이 이미 있으면, 다른 사람이어도 그 행(id 가 가장 작은 행)에 붙는다.
+     * 이 테스트가 깨지면 한계가 해결(또는 변경)된 것이므로 문서와 함께 갱신한다.
+     */
+    @Test
+    void same_nickname_reuses_existing_player_row_even_if_it_is_a_different_person() {
+        Player personA = store.savePlayer("ReusedNick");   // 사람 A 의 경기
+        store.saveGame(personA, entry(2001, 21));
+
+        // A 가 개명하고 사람 B 가 같은 닉네임을 쓴다고 가정: 코드는 이를 구분할 수 없다
+        Player personB = store.savePlayer("ReusedNick");   // 사람 B 의 경기
+        store.saveGame(personB, entry(2002, 24));
+
+        assertThat(personB.getId()).isEqualTo(personA.getId());
+        assertThat(count("player")).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(distinct player_pk) from game_player", Integer.class)).isEqualTo(1);
+        assertThat(count("game_player")).isEqualTo(2); // 서로 다른 사람의 경기 2건이 한 player 에 섞였다
     }
 
     private int count(String table) {
