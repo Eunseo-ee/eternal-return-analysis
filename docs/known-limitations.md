@@ -8,6 +8,9 @@
 3. B 를 X 로 수집하면 `CollectStore.savePlayer` 가 닉네임이 같은 행 중 `id` 가 가장 작은 행(= A 의 행 1)을 고른다.
    B 의 경기가 A 의 player 행에 붙는다.
 4. A 를 새 닉네임 Y 로 수집하면 행 2 가 새로 생긴다. A 의 기록은 두 행으로 갈라지고, 행 1 에는 A 와 B 의 경기가 섞여 있다.
+5. 4 에서 행 1 에 이미 저장된 A 의 경기가 다시 수집 범위에 들어오면 행 2 에도 저장된다. 저장 여부를 (경기, player) 로
+   판단하기 때문이다. 같은 사람의 같은 경기가 `game_player` 에 2행이 되어 캐릭터 통계(판수, 승률, 평균 순위, 픽률)에
+   두 번 집계된다(코드 기준 판단, 재현하지 않음).
 
 현재 동작은 `CollectStoreIntegrationTest.same_nickname_reuses_existing_player_row_even_if_it_is_a_different_person` 가 고정한다.
 

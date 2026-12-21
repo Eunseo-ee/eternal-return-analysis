@@ -54,9 +54,9 @@ class CollectStoreIntegrationTest {
     void saves_player_game_and_game_player_with_participant_count_from_match_size() {
         Player p = store.savePlayer("SomeNick");
 
-        assertThat(store.isStored(1001)).isFalse();
+        assertThat(store.isStored(1001, p.getId())).isFalse();
         store.saveGame(p, entry(1001, 24));
-        assertThat(store.isStored(1001)).isTrue();
+        assertThat(store.isStored(1001, p.getId())).isTrue();
 
         assertThat(count("player")).isEqualTo(1);
         assertThat(count("game")).isEqualTo(1);

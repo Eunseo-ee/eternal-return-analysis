@@ -45,7 +45,7 @@ public class CollectService {
                     if (examined >= props.maxGames()) break;
                     examined++;
                     long gameId = entry.path("gameId").longValue();
-                    if (store.isStored(gameId)) { skipped++; continue; }
+                    if (store.isStored(gameId, player.getId())) { skipped++; continue; }
                     store.saveGame(player, entry);
                     saved++;
                 }

@@ -43,27 +43,19 @@ public class CollectStore {
     }
 
     @Transactional(readOnly = true)
-    public boolean isStored(long gameId) {
-        return games.existsByGameId(gameId);
+    public boolean isStored(long gameId, Long playerId) {
+        return gamePlayers.existsByGame_GameIdAndPlayer_Id(gameId, playerId);
     }
 
     /**
-     * 경기 1건 저장. listEntry 는 수집 대상 플레이어 본인의 결과(경기 목록 항목).
+     * 플레이어의 경기 결과 1건 저장. listEntry 는 수집 대상 플레이어 본인의 결과(경기 목록 항목).
+     * game 행은 다른 플레이어의 수집으로 이미 있으면 그대로 재사용한다(갱신하지 않는다).
      * 참가자 수는 matchSize 로 채운다(샘플 20건에서 경기 상세의 참가자 수와 일치).
      */
     @Transactional
     public void saveGame(Player player, JsonNode listEntry) {
-        Instant now = Instant.now(clock);
-        Game game = games.save(new Game(
-                listEntry.path("gameId").longValue(),
-                listEntry.path("seasonId").intValue(),
-                listEntry.path("matchingMode").intValue(),
-                listEntry.path("matchingTeamMode").intValue(),
-                listEntry.path("versionMajor").intValue(),
-                listEntry.path("versionMinor").intValue(),
-                OffsetDateTime.parse(listEntry.path("startDtm").stringValue(), ER_TIME).toInstant(),
-                listEntry.path("matchSize").intValue(),
-                now));
+        long gameId = listEntry.path("gameId").longValue();
+        Game game = games.findByGameId(gameId).orElseGet(() -> games.save(newGame(gameId, listEntry)));
         gamePlayers.save(new GamePlayer(game, player,
                 (short) listEntry.path("gameRank").intValue(),
                 listEntry.path("victory").intValue() == 1,
@@ -73,5 +65,18 @@ public class CollectStore {
                 listEntry.path("playerAssistant").intValue(),
                 listEntry.path("playerDeaths").intValue(),
                 listEntry.path("mmrGainInGame").intValue()));
+    }
+
+    private Game newGame(long gameId, JsonNode listEntry) {
+        return new Game(
+                gameId,
+                listEntry.path("seasonId").intValue(),
+                listEntry.path("matchingMode").intValue(),
+                listEntry.path("matchingTeamMode").intValue(),
+                listEntry.path("versionMajor").intValue(),
+                listEntry.path("versionMinor").intValue(),
+                OffsetDateTime.parse(listEntry.path("startDtm").stringValue(), ER_TIME).toInstant(),
+                listEntry.path("matchSize").intValue(),
+                Instant.now(clock));
     }
 }
