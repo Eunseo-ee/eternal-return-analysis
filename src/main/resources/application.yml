@@ -1,3 +1,6 @@
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}   # 로컬 실행은 이 PC 에서만 접속. 컨테이너는 Dockerfile 에서 바꾼다
+
 spring:
   application:
     name: eternal-return-analysis

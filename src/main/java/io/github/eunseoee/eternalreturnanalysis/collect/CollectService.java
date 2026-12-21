@@ -37,7 +37,12 @@ public class CollectService {
             String next = null;
             while (examined < props.maxGames()) {
                 calls++;
-                JsonNode page = api.getUserGames(user.userId(), next);
+                JsonNode page;
+                try {
+                    page = api.getUserGames(user.userId(), next);
+                } catch (ErNotFoundException e) {
+                    break; // 닉네임은 확인됐다. 여기서의 404 는 "없는 닉네임"이 아니라 더 가져올 경기가 없다는 뜻으로 본다.
+                }
                 JsonNode entries = page.path("userGames");
                 if (entries.isEmpty()) break;
 
@@ -56,7 +61,7 @@ public class CollectService {
             store.markCollected(player.getId());
             return new CollectResult(saved, skipped, calls);
         } catch (ErNotFoundException e) {
-            throw e; // 호출자가 404 로 매핑
+            throw e; // 닉네임 조회에서만 여기로 온다. 호출자가 404 로 매핑
         } catch (ErApiException e) {
             CollectResult partial = new CollectResult(saved, skipped, calls);
             log.warn("Collection aborted by {} (saved={}, skipped={}, apiCalls={})",

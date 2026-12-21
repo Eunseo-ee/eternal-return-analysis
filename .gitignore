@@ -13,3 +13,8 @@ bin/
 .vscode/
 # 외부 API 응답 샘플은 레포 밖(er-api-probe)에 두며, 실수로 들어와도 커밋하지 않는다
 samples/
+# frontend
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo

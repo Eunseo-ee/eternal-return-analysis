@@ -14,4 +14,6 @@ WORKDIR /app
 COPY --from=build /workspace/build/libs/*.jar app.jar
 USER app
 EXPOSE 8080
+# 컨테이너 안에서는 모든 인터페이스에서 받아야 포트 매핑이 된다. 호스트 노출 범위는 compose.yaml 의 ports 가 정한다.
+ENV SERVER_ADDRESS=0.0.0.0
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

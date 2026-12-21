@@ -1,10 +1,12 @@
 package io.github.eunseoee.eternalreturnanalysis.collect;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.github.eunseoee.eternalreturnanalysis.client.ErApiClient;
+import io.github.eunseoee.eternalreturnanalysis.client.ErNotFoundException;
 import io.github.eunseoee.eternalreturnanalysis.config.CollectProperties;
 import java.time.Clock;
 import java.util.Arrays;
@@ -86,6 +88,37 @@ class CollectServiceIntegrationTest {
         assertThat(again.skippedGames()).isEqualTo(1);
         assertThat(count("select count(*) from game_player")).isEqualTo(2);
         assertThat(count("select count(*) from game")).isEqualTo(1);
+    }
+
+    @Test
+    void known_nickname_with_no_games_is_an_empty_result_not_an_unknown_nickname() {
+        when(api.findUserByNickname("dummyA")).thenReturn(new ErApiClient.UserRef("dummy-id", "dummyA"));
+        when(api.getUserGames("dummy-id", null)).thenThrow(new ErNotFoundException());
+
+        CollectResult result = collect("dummyA");
+
+        assertThat(result).isEqualTo(new CollectResult(0, 0, 2));
+    }
+
+    @Test
+    void not_found_on_a_later_page_ends_collection_and_keeps_saved_games() {
+        givenRecentGames("dummyA", SHARED);
+        String page = api.getUserGames("dummy-id-dummyA", null).toString();
+        when(api.getUserGames("dummy-id-dummyA", null))
+                .thenReturn(M.readTree(page.substring(0, page.length() - 1) + ",\"next\":\"n1\"}"));
+        when(api.getUserGames("dummy-id-dummyA", "n1")).thenThrow(new ErNotFoundException());
+
+        CollectResult result = collect("dummyA");
+
+        assertThat(result).isEqualTo(new CollectResult(1, 0, 3));
+        assertThat(rowsOf("dummyA")).isEqualTo(1);
+    }
+
+    @Test
+    void unknown_nickname_still_throws_not_found() {
+        when(api.findUserByNickname("nobody")).thenThrow(new ErNotFoundException());
+
+        assertThatThrownBy(() -> collect("nobody")).isInstanceOf(ErNotFoundException.class);
     }
 
     private CollectResult collect(String nickname) {

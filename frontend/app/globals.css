@@ -1,0 +1,7 @@
+body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+form, .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+table { border-collapse: collapse; width: 100%; margin: .75rem 0; }
+th, td { border-bottom: 1px solid #ddd; padding: .35rem .5rem; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+.error { color: #b00020; }
+.note { color: #555; font-size: .9rem; }
