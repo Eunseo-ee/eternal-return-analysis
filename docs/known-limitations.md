@@ -9,7 +9,7 @@
    B 의 경기가 A 의 player 행에 붙는다.
 4. A 를 새 닉네임 Y 로 수집하면 행 2 가 새로 생긴다. A 의 기록은 두 행으로 갈라지고, 행 1 에는 A 와 B 의 경기가 섞여 있다.
 
-현재 동작은 `CollectStoreIntegrationTest.same_nickname_reuses_existing_player_row` 가 고정한다.
+현재 동작은 `CollectStoreIntegrationTest.same_nickname_reuses_existing_player_row_even_if_it_is_a_different_person` 가 고정한다.
 
 ### 원인: 안정적인 사람 식별자가 없다
 - API 의 `userId` 는 닉네임을 조회할 때마다 값이 바뀌는 임시값이다(같은 닉네임을 세 번 조회해 세 번 다른 값을 확인).
@@ -24,8 +24,14 @@
 ### 검토한 대안
 - **(a) 기존 행의 `last_collected_at` 이 오래됐으면 새 player 로 취급**: 섞임을 줄일 수는 있으나, 단순히 오랜만에 재수집한
   같은 사람을 새 player 로 오인해 기록이 갈라진다. 기준 시간을 정당화할 근거 데이터가 없다.
-- **닉네임에 유니크 제약**: 개명 후 옛 행이 남은 상태에서 다른 사람이 같은 닉네임을 쓰면 유니크 위반으로 수집 자체가 막힌다.
-  동시 호출 경합은 별도 문제로 2차에서 재현하고 해결한다.
+- **닉네임에 유니크 제약**: 이 한계의 해결책이 아니다. `CollectStore.savePlayer`
+  (`src/main/java/io/github/eunseoee/eternalreturnanalysis/collect/CollectStore.java`)는
+  `findFirstByNicknameOrderByIdAsc` 로 먼저 찾고, 없을 때만 `players.save(new Player(...))` 를 호출한다.
+  - 막지 못하는 것: 위 시나리오의 섞임. B 를 X 로 수집하면 A 의 행이 조회되어 재사용되므로 `INSERT` 가 일어나지 않고,
+    제약은 검사될 일이 없다. A 의 기록이 옛 행(X)과 새 행(Y)으로 갈라지는 것도 닉네임이 서로 달라 막지 못한다.
+  - 막는 것: 같은 닉네임의 첫 수집이 동시에 들어와 둘 다 "없음"을 확인한 뒤 각각 `INSERT` 하는 경우의 중복 행.
+    다만 지금 코드는 제약 위반 예외를 처리하지 않으므로, 제약만 추가하면 한쪽 요청은 실패하게 된다(코드 기준 판단, 재현하지 않음).
+  - 따라서 유니크 제약은 동시 호출 경합의 대책 후보이고, 2차에서 경합을 재현한 뒤 저장 방식(upsert/락)과 함께 결정한다.
 - **`userId` 저장 후 비교**: 값이 매번 바뀌어 불가능하다.
 
 ### 이번에 (b)(닉네임 단위 수집만 허용하고 한계를 문서화)를 고른 이유
